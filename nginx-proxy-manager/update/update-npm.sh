@@ -442,7 +442,9 @@ done
 if [[ "${#BACKUP_ITEMS[@]}" -gt 0 ]]; then
   info "Zu sichernde Daten:"
   for item in "${BACKUP_ITEMS[@]}"; do
-    echo -e "   - ${CYAN}${item}/${RESET} ($(du -sh "${INSTALL_DIR}/${item}" 2>/dev/null | cut -f1))"
+    suffix=""
+    [[ -d "${INSTALL_DIR}/${item}" ]] && suffix="/"
+    echo -e "   - ${CYAN}${item}${suffix}${RESET} ($(du -sh "${INSTALL_DIR}/${item}" 2>/dev/null | cut -f1))"
   done
 else
   warn "Weder data/ noch letsencrypt/ gefunden - es kann kein Backup erstellt werden."
@@ -476,11 +478,16 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo -e " feststellen - der Pull wurde uebersprungen. Bei neuem Image wuerde"
     echo -e " nach einer Rueckfrage folgen:"
   fi
-  echo -e "   1. Backup nach ${CYAN}${BACKUP_DIR}/npm_<zeitstempel>.tar.gz${RESET}"
-  [[ "${VERSION_CHANGE}" -eq 1 ]] && \
-    echo -e "   2. Image-Zeile in ${CYAN}$(basename "${COMPOSE_FILE}")${RESET} auf ${NEW_IMAGE} setzen"
-  echo -e "   3. ${CYAN}${COMPOSE_CMD} -f ${COMPOSE_FILE} up -d --force-recreate${RESET}"
-  echo -e "   4. Backups ueber ${KEEP} hinaus entfernen, alte Images aufraeumen"
+  step=1
+  echo -e "   ${step}. Backup nach ${CYAN}${BACKUP_DIR}/npm_<zeitstempel>.tar.gz${RESET}"
+  if [[ "${VERSION_CHANGE}" -eq 1 ]]; then
+    step=$((step + 1))
+    echo -e "   ${step}. Image-Zeile in ${CYAN}$(basename "${COMPOSE_FILE}")${RESET} auf ${NEW_IMAGE} setzen"
+  fi
+  step=$((step + 1))
+  echo -e "   ${step}. ${CYAN}${COMPOSE_CMD} -f ${COMPOSE_FILE} up -d --force-recreate${RESET}"
+  step=$((step + 1))
+  echo -e "   ${step}. Backups ueber ${KEEP} hinaus entfernen, alte Images aufraeumen"
   echo ""
   exit 0
 fi

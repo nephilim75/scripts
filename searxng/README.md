@@ -2,7 +2,7 @@
 
 [🏠 Overview](../) → 🔍 SearXNG
 
-[![Blog](https://img.shields.io/badge/Blog-pc--fee.com-FE5200?style=for-the-badge)](https://pc-fee.com/blog/) [![Docs](https://img.shields.io/badge/Docs-docs.searxng.org-2496ED?style=for-the-badge)](https://docs.searxng.org/) [![GitHub](https://img.shields.io/badge/GitHub-SearXNG-181717?style=for-the-badge&logo=github)](https://github.com/searxng/searxng) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](../LICENSE)
+[![Blog](https://img.shields.io/badge/Blog-pc--fee.com-FE5200?style=for-the-badge)](https://pc-fee.com/blog/) [![Guide](https://img.shields.io/badge/Guide-SearXNG-FE5200?style=for-the-badge)](https://pc-fee.com/searxng/) [![Docs](https://img.shields.io/badge/Docs-SearXNG-3050FF?style=for-the-badge)](https://docs.searxng.org/) [![GitHub](https://img.shields.io/badge/GitHub-searxng-181717?style=for-the-badge&logo=github)](https://github.com/searxng/searxng) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](../LICENSE)
 
 Scripts for the complete life cycle of a self-hosted [SearXNG](https://docs.searxng.org/) metasearch instance — **install**, **update** and **uninstall**. Runs via **Docker Compose** in the shared `shared_proxy` network behind [Nginx Proxy Manager](https://nginxproxymanager.com), with **no publicly bound ports**. A self-hosted SearXNG is the web search source n8n can be pointed at, so the **AI Assistant and agents there can search the web** — optional, and equally usable from any HTTP client.
 

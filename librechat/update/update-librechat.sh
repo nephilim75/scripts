@@ -22,7 +22,7 @@
 #   --dir <pfad>   Installationspfad fest vorgeben (ueberspringt die Erkennung)
 #   --keep <n>     Anzahl aufzubewahrender Backups - ohne Angabe wird gefragt
 #   --no-db        Kein mongodump - nur die Konfigurationsdateien sichern
-#   --dry-run      Zeigt nur, was passieren wuerde - aendert nichts
+#   --dry-run      Prueft auf Neuerungen und zeigt JETZT/NACHHER - laedt nichts, aendert nichts
 #   --yes          Ueberspringt die Rueckfragen (wie ASSUME_YES=1, fuer Cron)
 #   --help         Diese Hilfe anzeigen
 #
@@ -88,7 +88,7 @@ Optionen:
   --dir <pfad>   Installationspfad fest vorgeben (ueberspringt die Erkennung)
   --keep <n>     Anzahl aufzubewahrender Backups - ohne Angabe wird gefragt
   --no-db        Kein mongodump - nur die Konfigurationsdateien sichern
-  --dry-run      Zeigt nur, was passieren wuerde - aendert nichts
+  --dry-run      Prueft auf Neuerungen und zeigt JETZT/NACHHER - laedt nichts, aendert nichts
   --yes          Ueberspringt die Rueckfragen (wie ASSUME_YES=1, fuer Cron)
   --help         Diese Hilfe anzeigen
 
@@ -498,44 +498,54 @@ if [[ "${GIT_OK}" -eq 1 && -z "${GIT_DIRTY}" ]]; then
   info "Repository (git fetch)..."
   if [[ "$(git -C "${INSTALL_DIR}" rev-parse --is-shallow-repository 2>/dev/null || echo false)" == "true" ]]; then
     GIT_SHALLOW=1
-    run git -C "${INSTALL_DIR}" fetch --depth=1 origin "${GIT_BRANCH}"
+    git -C "${INSTALL_DIR}" fetch --depth=1 origin "${GIT_BRANCH}"
   else
-    run git -C "${INSTALL_DIR}" fetch origin "${GIT_BRANCH}"
+    git -C "${INSTALL_DIR}" fetch origin "${GIT_BRANCH}"
   fi
-  if [[ "${DRY_RUN}" -eq 0 ]]; then
-    GIT_NEW="$(git -C "${INSTALL_DIR}" rev-parse FETCH_HEAD 2>/dev/null || true)"
-    GIT_NEW_DATE="$(git -C "${INSTALL_DIR}" log -1 --format=%cd --date=short FETCH_HEAD 2>/dev/null || true)"
-    if [[ -n "${GIT_NEW}" && "${GIT_NEW}" != "${GIT_OLD}" ]]; then
-      GIT_CHANGED=1
-      LC_VER_NEW="$(git -C "${INSTALL_DIR}" show FETCH_HEAD:package.json 2>/dev/null | version_from_package_json || true)"
-      [[ -n "${LC_VER_NEW}" ]] || LC_VER_NEW="${LC_VER_NOW}"
-    fi
+  # Der Fetch laeuft auch im Dry-Run: er schreibt nur nach .git/, Arbeitskopie
+  # und laufender Stack bleiben unberuehrt.
+  GIT_NEW="$(git -C "${INSTALL_DIR}" rev-parse FETCH_HEAD 2>/dev/null || true)"
+  GIT_NEW_DATE="$(git -C "${INSTALL_DIR}" log -1 --format=%cd --date=short FETCH_HEAD 2>/dev/null || true)"
+  if [[ -n "${GIT_NEW}" && "${GIT_NEW}" != "${GIT_OLD}" ]]; then
+    GIT_CHANGED=1
+    LC_VER_NEW="$(git -C "${INSTALL_DIR}" show FETCH_HEAD:package.json 2>/dev/null | version_from_package_json || true)"
+    [[ -n "${LC_VER_NEW}" ]] || LC_VER_NEW="${LC_VER_NOW}"
   fi
 fi
 
-info "Images (${COMPOSE_CMD} pull) - es werden nur Layer geladen..."
-dc_run pull
-
+declare -A NEW_IDS=()
+DIGEST_UNBEKANNT=0
 if [[ "${DRY_RUN}" -eq 1 ]]; then
-  echo ""
-  echo "------------------------------------------------------------"
-  echo -e "${YELLOW}${BOLD} DRY-RUN beendet - es wurde nichts veraendert.${RESET}"
-  echo "------------------------------------------------------------"
-  echo -e " Ob es Neuerungen gibt, laesst sich ohne Fetch und Pull nicht"
-  echo -e " feststellen - beides wurde uebersprungen, deshalb entfaellt hier"
-  echo -e " auch die Gegenueberstellung der Versionen."
-  echo ""
-  exit 0
+  # Dry-Run: nichts herunterladen. Stattdessen den Digest jedes Images in der
+  # Registry mit dem Digest des lokalen Images vergleichen.
+  info "Images (Digest-Abgleich mit der Registry, ohne Download)..."
+  for img in "${IMAGES_NOW[@]}"; do
+    lokal="$(docker image inspect "${img}" -f '{{index .RepoDigests 0}}' 2>/dev/null || true)"
+    lokal="${lokal##*@}"
+    entfernt="$(docker buildx imagetools inspect "${img}" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+    if [[ "${lokal}" != sha256:* || "${entfernt}" != sha256:* ]]; then
+      DIGEST_UNBEKANNT=1
+      warn "Kein Digest-Vergleich moeglich fuer ${img} - wird als unveraendert gezeigt."
+      lokal="unbekannt"
+      entfernt="unbekannt"
+    fi
+    OLD_IDS["${img}"]="${lokal}"
+    NEW_IDS["${img}"]="${entfernt}"
+  done
+else
+  info "Images (${COMPOSE_CMD} pull) - es werden nur Layer geladen..."
+  dc_run pull
 fi
 
 # Nach dem Pull: neue Image-IDs. Bringt das Repository-Update neue Image-Tags
 # mit (z.B. eine hoehere Meilisearch-Version), stehen die in der Compose-Datei
 # des neuen Stands - deshalb wird sie fuer die Spalte NACHHER mitgelesen.
-declare -A NEW_IDS=()
 IMAGES_CHANGED=0
 for img in "${IMAGES_NOW[@]}"; do
-  NEW_IDS["${img}"]="$(docker image inspect "${img}" -f '{{.Id}}' 2>/dev/null || true)"
-  [[ -n "${NEW_IDS[${img}]}" ]] || die "Image ${img} ist nach dem Pull nicht lokal vorhanden."
+  if [[ "${DRY_RUN}" -eq 0 ]]; then
+    NEW_IDS["${img}"]="$(docker image inspect "${img}" -f '{{.Id}}' 2>/dev/null || true)"
+    [[ -n "${NEW_IDS[${img}]}" ]] || die "Image ${img} ist nach dem Pull nicht lokal vorhanden."
+  fi
   [[ "${OLD_IDS[${img}]}" != "${NEW_IDS[${img}]}" ]] && IMAGES_CHANGED=1
 done
 
@@ -630,6 +640,21 @@ if [[ "${GIT_CHANGED}" -eq 0 && "${IMAGES_CHANGED}" -eq 0 ]]; then
   echo "------------------------------------------------------------"
   success "NOCHANGE: bereits aktuell - kein Backup, kein Neustart, keine Aenderung."
   echo "------------------------------------------------------------"
+  echo ""
+  exit 0
+fi
+
+# -- Dry-Run: hier ist Schluss, nach der Gegenueberstellung ---------------------
+if [[ "${DRY_RUN}" -eq 1 ]]; then
+  echo ""
+  echo "------------------------------------------------------------"
+  echo -e "${YELLOW}${BOLD} DRY-RUN beendet - es wurde nichts veraendert.${RESET}"
+  echo "------------------------------------------------------------"
+  echo -e " Ohne --dry-run wuerde nach einer Rueckfrage gesichert, aktualisiert"
+  echo -e " und neu gestartet. Images wurden nicht heruntergeladen."
+  if [[ "${DIGEST_UNBEKANNT}" -eq 1 ]]; then
+    echo -e " ${YELLOW}Hinweis:${RESET} nicht jedes Image liess sich pruefen (siehe Warnung oben)."
+  fi
   echo ""
   exit 0
 fi

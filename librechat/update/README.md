@@ -113,7 +113,7 @@ It can be run from any directory — it detects the path to your installation, o
 
 | Flag / Variable | Effect |
 |---|---|
-| `--dry-run` | Shows every step and what would change, performs no fetch, no pull and no restart |
+| `--dry-run` | Checks for updates and shows the current state next to the future state, without changing anything: `git fetch` only writes to `.git/`, images are compared by their registry digest (`docker buildx imagetools`) instead of being pulled. No backup, no pull, no restart |
 | `--dir <path>` / `INSTALL_DIR` | Sets the install path explicitly and skips detection |
 | `--keep <n>` / `KEEP_BACKUPS` | Number of backups to keep. Without it the script **asks**, suggesting 5; unattended runs fall back to 5 |
 | `--no-db` | Skips the `mongodump`, backs up the config files only |

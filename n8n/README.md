@@ -2,10 +2,7 @@
 
 [🏠 Overview](../) → 🔗 n8n
 
-[![Blog](https://img.shields.io/badge/Blog-pc--fee.com-FE5200?style=for-the-badge)](https://pc-fee.com/blog/)
-[![Docs](https://img.shields.io/badge/Docs-n8n-EA4B71?style=for-the-badge)](https://docs.n8n.io)
-[![GitHub](https://img.shields.io/badge/GitHub-n8n-181717?style=for-the-badge&logo=github)](https://github.com/n8n-io/n8n)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](../LICENSE)
+[![Blog](https://img.shields.io/badge/Blog-pc--fee.com-FE5200?style=for-the-badge)](https://pc-fee.com/blog/) [![Docs](https://img.shields.io/badge/Docs-n8n-EA4B71?style=for-the-badge)](https://docs.n8n.io) [![GitHub](https://img.shields.io/badge/GitHub-n8n-181717?style=for-the-badge&logo=github)](https://github.com/n8n-io/n8n) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](../LICENSE)
 
 Scripts for the complete life cycle of a self-hosted [n8n](https://n8n.io) instance — **install**, **update** and **uninstall** — plus the optional **n8n Sandbox Service** for isolated code execution. Everything runs via **Docker Compose** in the shared `shared_proxy` network behind [Nginx Proxy Manager](https://nginxproxymanager.com), with **no publicly bound ports**.
 

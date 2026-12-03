@@ -2,16 +2,9 @@
 
 [🏠 Overview](../../) → [🔍 SearXNG](../) → Update
 
-[![Blog](https://img.shields.io/badge/Blog-pc--fee.com-FE5200?style=for-the-badge)](https://pc-fee.com/blog/)
-[![Guide](https://img.shields.io/badge/Guide-SearXNG-FE5200?style=for-the-badge)](https://pc-fee.com/searxng/)
-[![Docs](https://img.shields.io/badge/Docs-docs.searxng.org-2496ED?style=for-the-badge)](https://docs.searxng.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](../../LICENSE)
+[![Blog](https://img.shields.io/badge/Blog-pc--fee.com-FE5200?style=for-the-badge)](https://pc-fee.com/blog/) [![Guide](https://img.shields.io/badge/Guide-SearXNG-FE5200?style=for-the-badge)](https://pc-fee.com/searxng/) [![Docs](https://img.shields.io/badge/Docs-docs.searxng.org-2496ED?style=for-the-badge)](https://docs.searxng.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](../../LICENSE)
 
-[![Shell](https://img.shields.io/badge/Shell-Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](#requirements)
-[![Re-runnable](https://img.shields.io/badge/Re--runnable-yes-2E7D32?style=flat-square)](#what-it-does)
-[![Dry-run](https://img.shields.io/badge/Dry--run-supported-2E7D32?style=flat-square)](#options)
-[![Backup](https://img.shields.io/badge/Backup-before%20every%20update-2E7D32?style=flat-square)](#backups)
-[![Confirmation](https://img.shields.io/badge/Confirmation-required-2E7D32?style=flat-square)](#the-confirmation-step)
+[![Shell](https://img.shields.io/badge/Shell-Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](#requirements) [![Re-runnable](https://img.shields.io/badge/Re--runnable-yes-2E7D32?style=flat-square)](#what-it-does) [![Dry-run](https://img.shields.io/badge/Dry--run-supported-2E7D32?style=flat-square)](#options) [![Backup](https://img.shields.io/badge/Backup-before%20every%20update-2E7D32?style=flat-square)](#backups) [![Confirmation](https://img.shields.io/badge/Confirmation-required-2E7D32?style=flat-square)](#the-confirmation-step)
 
 Updates a [SearXNG](https://docs.searxng.org/) instance running via Docker Compose. It shows you what would change and **waits for your confirmation**, takes a **backup of `config/` before every update**. Like the [installer](../install/README.md), it runs **from anywhere** — it finds your installation itself.
 

@@ -22,7 +22,7 @@
 #   --dir <pfad>   Installationspfad fest vorgeben (ueberspringt die Erkennung)
 #   --keep <n>     Anzahl aufzubewahrender Backups - ohne Angabe wird gefragt
 #   --no-db        Kein mongodump - nur die Konfigurationsdateien sichern
-#   --dry-run      Prueft auf Neuerungen und zeigt JETZT/NACHHER - laedt nichts, aendert nichts
+#   --dry-run      Prueft auf Neuerungen und zeigt JETZT/NACHHER - laedt keine Images, aendert nichts
 #   --yes          Ueberspringt die Rueckfragen (wie ASSUME_YES=1, fuer Cron)
 #   --help         Diese Hilfe anzeigen
 #
@@ -88,7 +88,7 @@ Optionen:
   --dir <pfad>   Installationspfad fest vorgeben (ueberspringt die Erkennung)
   --keep <n>     Anzahl aufzubewahrender Backups - ohne Angabe wird gefragt
   --no-db        Kein mongodump - nur die Konfigurationsdateien sichern
-  --dry-run      Prueft auf Neuerungen und zeigt JETZT/NACHHER - laedt nichts, aendert nichts
+  --dry-run      Prueft auf Neuerungen und zeigt JETZT/NACHHER - laedt keine Images, aendert nichts
   --yes          Ueberspringt die Rueckfragen (wie ASSUME_YES=1, fuer Cron)
   --help         Diese Hilfe anzeigen
 

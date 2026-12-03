@@ -45,7 +45,7 @@ The official docs are comprehensive, but you want a repeatable, automated instal
 7. Prompts for configuration (paths, domains, admin credentials)
 8. Clones official [LibreChat repository](https://github.com/danny-avila/LibreChat)
 9. Generates secure `.env` (random keys/secrets)
-10. Creates `docker-compose.override.yml` for NPM network
+10. Creates `docker-compose.override.yml` for NPM network and the stable `librechat` image (LibreChat's own compose file uses the `librechat-dev` image). Older installations: add `image: registry.librechat.ai/librechat-ai/librechat:latest` under `api:` in the override by hand
 11. Pulls Docker images and starts all services
 12. Creates admin user automatically
 13. Prints remaining setup steps (DNS, NPM proxy hosts), with the admin password shown masked

@@ -285,6 +285,8 @@ fi
 ${SUDO} tee docker-compose.override.yml >/dev/null <<EOF
 services:
   api:
+    # stabiles Release-Image statt librechat-dev aus der Compose-Datei von main
+    image: registry.librechat.ai/librechat-ai/librechat:latest
     ports: !reset []
     expose:
       - "3080"

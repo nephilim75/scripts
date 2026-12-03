@@ -1,4 +1,4 @@
-# 🧪 n8n Sandbox Install Script
+# 🚀 n8n Sandbox Install Script
 
 [🏠 Overview](../../../) → [🔗 n8n](../../) → [🧪 Sandbox](../) → Install
 

@@ -1,4 +1,4 @@
-# 🌐 Nginx Proxy Manager Update Script
+# 🔄 Nginx Proxy Manager Update Script
 
 [🏠 Overview](../../) → [🌐 Nginx Proxy Manager](../) → Update
 

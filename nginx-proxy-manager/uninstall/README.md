@@ -1,4 +1,4 @@
-# 🌐 Nginx Proxy Manager Uninstall Script
+# 🧹 Nginx Proxy Manager Uninstall Script
 
 [🏠 Overview](../../) → [🌐 Nginx Proxy Manager](../) → Uninstall
 

@@ -1,4 +1,4 @@
-# 🔍 SearXNG Install Script
+# 🚀 SearXNG Install Script
 
 [🏠 Overview](../../) → [🔍 SearXNG](../) → Install
 

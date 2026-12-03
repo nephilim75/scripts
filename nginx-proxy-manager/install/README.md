@@ -1,4 +1,4 @@
-# 🌐 Nginx Proxy Manager Install Script
+# 🚀 Nginx Proxy Manager Install Script
 
 [🏠 Overview](../../) → [🌐 Nginx Proxy Manager](../) → Install
 

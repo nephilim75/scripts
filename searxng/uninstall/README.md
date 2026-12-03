@@ -1,4 +1,4 @@
-# 🔍 SearXNG Uninstall Script
+# 🧹 SearXNG Uninstall Script
 
 [🏠 Overview](../../) → [🔍 SearXNG](../) → Uninstall
 

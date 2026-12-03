@@ -1,4 +1,4 @@
-# 🔍 SearXNG Update Script
+# 🔄 SearXNG Update Script
 
 [🏠 Overview](../../) → [🔍 SearXNG](../) → Update
 

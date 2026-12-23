@@ -27,12 +27,12 @@ One command, from any directory — no download into the install folder first. T
 
 The common one-liner (`docker compose down && pull && up`) has several weaknesses:
 
-- **It never updates a pinned version.** The installer writes a fixed tag such as `:2.15.1`; pulling that tag again always returns the same image.
+- **It never updates a pinned version.** The installer writes a fixed tag such as `:2.15.1`; pulling that tag again never gets you a newer version.
 - **It does not reliably perform major version jumps.** A plain `pull` + `up -d` does not always recreate the container when the `latest` tag moves to a new major version.
 - **It creates no backup.** If an update breaks something, there is no way back.
 - **It gives you no say.** By the time you notice, the container is already gone.
 
-This script fixes all of them: for a pinned version it looks up the newest stable release on Docker Hub and moves the pin forward in the Compose file; for a floating tag it compares the image ID before and after the pull. Either way it shows you the difference, waits for a yes, backs up first and forces a clean recreate only when something new is actually present. On top of that it no longer depends on a fixed path — earlier versions had `/opt/nginx-proxy-manager` hard-coded and had to be started from that directory.
+This script fixes all of them: for a pinned version it looks up the newest stable release on Docker Hub and moves the pin forward in the Compose file; if the tag stays the same — a floating tag, or a pinned version that was rebuilt under the same number — it compares the image your container runs on with the one on Docker Hub. Either way it shows you the difference, waits for a yes, backs up first and forces a clean recreate only when something new is actually present. On top of that it no longer depends on a fixed path — earlier versions had `/opt/nginx-proxy-manager` hard-coded and had to be started from that directory.
 
 ---
 
@@ -55,11 +55,11 @@ A directory only counts as a match if it holds a Compose file referencing an `ng
 2. Determines the install path (see above) and reads the image reference from the Compose file
 3. Determines the target version:
    - `--version` / `NPM_VERSION`, if given
-   - for a pinned version (`x.y.z`): the newest stable release on Docker Hub — **stops here if that is already installed**
+   - for a pinned version (`x.y.z`): the newest stable release on Docker Hub
    - for a floating tag (`latest`, `2`): the same tag
-4. Takes stock: containers and their state, the image currently in use with its build date, the size of `data/` and `letsencrypt/`, how many backups already exist
-5. Pulls the target image — this only downloads layers, the running container is not touched
-6. For a floating tag, **stops here if the image ID is unchanged**, without a backup and without a restart
+4. Takes stock: containers and their state, the image the container actually runs on with its build date, the size of `data/` and `letsencrypt/`, how many backups already exist
+5. Pulls the target image without progress output, so the summary stays in view — this only downloads layers, the running container is not touched
+6. If the tag stays the same, **stops here if the container already runs on that image**, without a backup and without a restart. This also covers pinned versions: a release can be rebuilt under the same version number, as happened with NPM 2.17.1
 7. Otherwise shows the summary and asks for confirmation (default answer: no)
 8. Stops NPM and creates a backup of `data/` (including the SQLite database, without `data/logs`), `letsencrypt/` and the Compose file. Stopping first keeps the database copy consistent and prevents tar from aborting on log files that change while it reads them. If the backup fails, NPM is started again unchanged and the update stops
 9. For a version change, sets the new tag in the Compose file's `image:` line — nothing else in the file is touched
@@ -127,7 +127,7 @@ It does not matter where the file lives — the script works with absolute paths
 
 | Flag / Variable | Effect |
 |---|---|
-| `--dry-run` | Lists what would happen and skips the pull entirely, so it downloads nothing. For a pinned version it still looks up and shows the target release; for a floating tag it cannot tell you whether a new image exists |
+| `--dry-run` | Lists what would happen and skips the pull entirely, so it downloads nothing. For a pinned version it still looks up and shows the target release; if the tag stays the same, it cannot tell you whether a new image exists |
 | `--yes` / `ASSUME_YES=1` | Skips the confirmation. Required for unattended runs such as cron |
 | `--dir <path>` / `INSTALL_DIR` | Sets the install path explicitly and skips detection — recommended for cron |
 | `--version <tag>` / `NPM_VERSION` | Sets the target version explicitly (e.g. `2.15.1`, or `latest` to switch to the floating tag) instead of asking Docker Hub. An older version than the installed one is refused with `--yes` and needs an explicit yes otherwise |
@@ -155,7 +155,7 @@ sudo crontab -e
 0 3 * * 0 /opt/nginx-proxy-manager/update-npm.sh --dir /opt/nginx-proxy-manager --yes
 ```
 
-For a pinned installation this means: every run moves to the **newest release on Docker Hub**, major versions included. If you want to control jumps yourself, run the script by hand instead, or pin a target with `--version`.
+For a pinned installation this means: every run moves to the **newest release on Docker Hub**, major versions included, and also picks up a rebuild of the version you already have. If you want to control jumps yourself, run the script by hand instead, or pin a target with `--version`.
 
 `--yes` is mandatory here: cron has no terminal, and without it the script aborts at the confirmation rather than updating unattended. `--dir` spares it the detection, so an ambiguous host never stops the job either. Everything it would have shown you still lands in `/var/log/npm-update.log`, so you can read afterwards what changed.
 

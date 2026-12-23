@@ -9,6 +9,8 @@
 #      - feste Version (z.B. ':2.15.1', Standard von install-npm.sh): neueste
 #        stabile Version auf Docker Hub oder die per --version vorgegebene
 #      - gleitender Tag (z.B. ':latest'): neues Image unter demselben Tag
+#      Auch eine feste Version kann der Hersteller unter gleicher Nummer neu
+#      bauen (so geschehen bei NPM 2.17.1).
 #   3. Laedt das Image (laufender Container bleibt unberuehrt)
 #   4. Zeigt Zusammenfassung JETZT -> NACHHER und fragt nach Bestaetigung
 #   5. Erst danach: Backup von data/ (inkl. SQLite-DB), letsencrypt/ und der
@@ -348,8 +350,8 @@ version_gt() {
 if [[ -n "${TARGET_VERSION}" ]]; then
   TARGET_TAG="${TARGET_VERSION}"
 elif is_semver "${CUR_TAG}"; then
-  # Feste Version: ein Pull desselben Tags bringt nie etwas Neues. Deshalb die
-  # neueste stabile Version auf Docker Hub nachschlagen.
+  # Feste Version: ein Pull desselben Tags bringt nie eine neuere Version.
+  # Deshalb die neueste stabile Version auf Docker Hub nachschlagen.
   if [[ "${IMAGE_REPO#docker.io/}" != "${HUB_REPO}" ]]; then
     die "Image ${IMAGE} stammt nicht von Docker Hub (${HUB_REPO}).\n  Zielversion bitte direkt angeben: --version <tag>"
   fi
@@ -404,23 +406,29 @@ else
   warn "Kein Container zu dieser Compose-Datei gefunden (gestoppt oder entfernt?)."
 fi
 
-OLD_ID=$(docker image inspect "${IMAGE}" -f '{{.Id}}' 2>/dev/null || true)
-OLD_CREATED=$(docker image inspect "${IMAGE}" -f '{{.Created}}' 2>/dev/null | cut -c1-10 || true)
+# Massgeblich ist das Image, mit dem der Container laeuft - nicht das, auf das
+# der Tag lokal zeigt. Beides weicht ab, wenn ein frueherer Lauf das neue Image
+# geladen hat, das Update dann aber abgelehnt wurde.
+OLD_ID=""
+while IFS= read -r cid; do
+  [[ -n "${cid}" ]] || continue
+  ref=$(docker inspect -f '{{.Config.Image}} {{.Image}}' "${cid}" 2>/dev/null || true)
+  if [[ "${ref}" == *nginx-proxy-manager* ]]; then
+    OLD_ID="${ref##* }"
+    break
+  fi
+done < <(${COMPOSE_CMD} -f "${COMPOSE_FILE}" ps -aq 2>/dev/null || true)
+if [[ -z "${OLD_ID}" ]]; then
+  OLD_ID=$(docker image inspect "${IMAGE}" -f '{{.Id}}' 2>/dev/null || true)
+fi
+OLD_CREATED=""
+if [[ -n "${OLD_ID}" ]]; then
+  OLD_CREATED=$(docker image inspect "${OLD_ID}" -f '{{.Created}}' 2>/dev/null | cut -c1-10 || true)
+fi
 if [[ -n "${OLD_ID}" ]]; then
   info "Aktuelles Image: ${OLD_ID:0:19} (Stand ${OLD_CREATED:-unbekannt})"
 else
   warn "Image ${IMAGE} ist lokal noch nicht vorhanden - es wird erstmalig geladen."
-fi
-
-# Feste Version, die bereits die neueste ist: nichts zu tun.
-if [[ "${VERSION_CHANGE}" -eq 0 && -n "${OLD_ID}" ]] && is_semver "${CUR_TAG}"; then
-  echo ""
-  echo "------------------------------------------------------------"
-  success "NOCHANGE: ${IMAGE} ist die aktuelle Version."
-  echo "------------------------------------------------------------"
-  echo -e " Kein Download, kein Backup, kein Neustart."
-  echo ""
-  exit 0
 fi
 
 # Aeltere Zielversion: Datenbank-Migrationen lassen sich nicht zurueckdrehen.
@@ -461,9 +469,14 @@ info "Vorhandene Backups: ${BACKUP_COUNT} in ${BACKUP_DIR} (es werden ${KEEP} be
 # nicht angefasst. Alles, was den Dienst tatsaechlich veraendert, passiert erst
 # nach der Bestaetigung weiter unten.
 echo ""
-info "Lade Image ${NEW_IMAGE}..."
+if [[ "${VERSION_CHANGE}" -eq 0 ]] && is_semver "${CUR_TAG}"; then
+  info "${CUR_TAG} ist die Zielversion - pruefe, ob sie unter gleicher Nummer neu gebaut wurde."
+fi
+info "Lade Image ${NEW_IMAGE} - das kann ein paar Minuten dauern, bitte warten..."
 info "Es wird nur geladen - der laufende Container bleibt dabei unberuehrt."
-run docker pull "${NEW_IMAGE}"
+# -q: ohne Fortschrittszeilen, damit Zusammenfassung und Rueckfrage sichtbar bleiben.
+run docker pull -q "${NEW_IMAGE}" \
+  || die "Image ${NEW_IMAGE} konnte nicht geladen werden. Es wurde nichts veraendert."
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo ""

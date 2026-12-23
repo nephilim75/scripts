@@ -450,7 +450,7 @@ cat <<NEXT
    Jederzeit nachruestbar: in ${INSTALL_DIR}/config/settings.yml
    unter 'search: formats:' die Zeile '- json' ergaenzen und
    neu starten:
-     ${COMPOSE_CMD} -f ${INSTALL_DIR}/docker-compose.yml up -d
+     ${COMPOSE_CMD} -f ${INSTALL_DIR}/docker-compose.yml restart
 NEXT
 fi
 

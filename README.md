@@ -18,6 +18,7 @@ A collection of scripts for various use cases. Each subfolder contains its own R
 | [🌐 nginx-proxy-manager](nginx-proxy-manager/README.md) | npm scripts |
 | [🧮 qdrant](qdrant/README.md) | Qdrant scripts |
 | [🔍 searxng](searxng/README.md) | SearXNG scripts |
+| [🎨 website](website/README.md) | Small building blocks for websites |
 
 ---
 

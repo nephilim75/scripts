@@ -27,7 +27,7 @@ One command, from any directory — no download into the install folder first. T
 
 The common one-liner (`docker compose down && pull && up`) has several weaknesses:
 
-- **It never updates a pinned version.** The installer writes a fixed tag such as `:2.15.1`; pulling that tag again never gets you a newer version.
+- **It never updates a pinned version.** The installer writes a fixed tag such as `:2.17.1`; pulling that tag again never gets you a newer version.
 - **It does not reliably perform major version jumps.** A plain `pull` + `up -d` does not always recreate the container when the `latest` tag moves to a new major version.
 - **It creates no backup.** If an update breaks something, there is no way back.
 - **It gives you no say.** By the time you notice, the container is already gone.
@@ -76,15 +76,15 @@ Safe to run repeatedly: with nothing new, or with the confirmation declined, it 
 Nothing that touches your service happens before you say yes. The summary spells out the difference between now and after:
 
 ```text
- JETZT      jc21/nginx-proxy-manager:2.15.1  sha256:6b0cc1e34e6f  (Stand 2026-06-03)
- NACHHER    jc21/nginx-proxy-manager:2.16.0  sha256:9f2a71d4c880  (Stand 2026-09-10)  <- neu
+ JETZT      jc21/nginx-proxy-manager:2.16.0  sha256:6b0cc1e34e6f  (Stand 2026-09-10)
+ NACHHER    jc21/nginx-proxy-manager:2.17.1  sha256:9f2a71d4c880  (Stand 2026-11-19)  <- neu
 
  Es wird:
-   1. data letsencrypt docker-compose.yml gesichert nach npm_2026-09-13_07-08-10.tar.gz
-   2. in docker-compose.yml die Image-Zeile auf jc21/nginx-proxy-manager:2.16.0 gesetzt
+   1. data letsencrypt docker-compose.yml gesichert nach npm_2026-11-22_07-08-10.tar.gz
+   2. in docker-compose.yml die Image-Zeile auf jc21/nginx-proxy-manager:2.17.1 gesetzt
       und der Container neu erstellt - kurze Downtime, meist 10-30 Sekunden
    3. 2 alte(s) Backup(s) entfernt, aeltestes: npm_2026-01-01_00-00-00.tar.gz
-   4. das alte Image jc21/nginx-proxy-manager:2.15.1 und dangling Images aufgeraeumt
+   4. das alte Image jc21/nginx-proxy-manager:2.16.0 und dangling Images aufgeraeumt
 
  Unveraendert bleibt:
    - docker-compose.yml bis auf die Image-Zeile, inkl. Portfreigaben und Hardening
@@ -130,7 +130,7 @@ It does not matter where the file lives — the script works with absolute paths
 | `--dry-run` | Lists what would happen and skips the pull entirely, so it downloads nothing. For a pinned version it still looks up and shows the target release; if the tag stays the same, it cannot tell you whether a new image exists |
 | `--yes` / `ASSUME_YES=1` | Skips the confirmation. Required for unattended runs such as cron |
 | `--dir <path>` / `INSTALL_DIR` | Sets the install path explicitly and skips detection — recommended for cron |
-| `--version <tag>` / `NPM_VERSION` | Sets the target version explicitly (e.g. `2.15.1`, or `latest` to switch to the floating tag) instead of asking Docker Hub. An older version than the installed one is refused with `--yes` and needs an explicit yes otherwise |
+| `--version <tag>` / `NPM_VERSION` | Sets the target version explicitly (e.g. `2.17.1`, or `latest` to switch to the floating tag) instead of asking Docker Hub. An older version than the installed one is refused with `--yes` and needs an explicit yes otherwise |
 | `--keep <n>` / `KEEP_BACKUPS` | Number of backups to retain (default: 5) |
 | `LOG_FILE` | Log file (default: `/var/log/npm-update.log`) |
 | `--help` | Prints usage and exits |

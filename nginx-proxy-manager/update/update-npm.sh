@@ -6,7 +6,7 @@
 # Aktualisiert eine mit install-npm.sh installierte NPM-Instanz:
 #   1. Bestandsaufnahme: Installation, Container, aktuelles Image, Datenmengen
 #   2. Ermittelt die Zielversion:
-#      - feste Version (z.B. ':2.15.1', Standard von install-npm.sh): neueste
+#      - feste Version (z.B. ':2.17.1', Standard von install-npm.sh): neueste
 #        stabile Version auf Docker Hub oder die per --version vorgegebene
 #      - gleitender Tag (z.B. ':latest'): neues Image unter demselben Tag
 #      Auch eine feste Version kann der Hersteller unter gleicher Nummer neu
@@ -26,7 +26,7 @@
 #
 # Optionen:
 #   --dir <pfad>   Installationspfad fest vorgeben (ueberspringt die Erkennung)
-#   --version <v>  Zielversion fest vorgeben (z.B. 2.15.1 oder latest)
+#   --version <v>  Zielversion fest vorgeben (z.B. 2.17.1 oder latest)
 #   --keep <n>     Anzahl aufzubewahrender Backups (Default: 5)
 #   --dry-run      Zeigt nur, was passieren wuerde - aendert nichts
 #   --yes          Ueberspringt die Bestaetigung (wie ASSUME_YES=1, fuer Cron)
@@ -81,12 +81,12 @@ Aktualisiert eine mit install-npm.sh installierte NPM-Instanz: Backup von
 data/, letsencrypt/ und Compose-Datei, Image-Pull, Neuerstellung des
 Containers nur bei tatsaechlich neuer Version, Aufraeumen alter Images.
 
-Bei fester Version (z.B. ':2.15.1') wird die neueste stabile Version von
+Bei fester Version (z.B. ':2.17.1') wird die neueste stabile Version von
 Docker Hub ermittelt und nach Bestaetigung in die Compose-Datei eingetragen.
 
 Optionen:
   --dir <pfad>   Installationspfad fest vorgeben (ueberspringt die Erkennung)
-  --version <v>  Zielversion fest vorgeben (z.B. 2.15.1 oder latest)
+  --version <v>  Zielversion fest vorgeben (z.B. 2.17.1 oder latest)
   --keep <n>     Anzahl aufzubewahrender Backups (Default: 5)
   --dry-run      Zeigt nur, was passieren wuerde - aendert nichts
   --yes          Ueberspringt die Bestaetigung (wie ASSUME_YES=1, fuer Cron)
@@ -101,7 +101,7 @@ Beispiele:
   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/nephilim75/scripts/main/nginx-proxy-manager/update/update-npm.sh)"
   sudo ./update-npm.sh --dry-run
   sudo ./update-npm.sh --dir /srv/npm --keep 10
-  sudo ./update-npm.sh --version 2.15.1
+  sudo ./update-npm.sh --version 2.17.1
 USAGE
 }
 

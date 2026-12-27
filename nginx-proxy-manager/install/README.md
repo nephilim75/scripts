@@ -44,8 +44,8 @@ This installer closes that window:
 5. Checks that ports 80, 81 and 443 are free and names the process that blocks them
 6. Shows a summary and asks for confirmation (default: no)
 7. Writes `docker-compose.yml` (mode `600`) with the pinned image and `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`, then starts NPM
-8. Logs in via the NPM API and creates a Proxy Host `admin domain → http://localhost:81`
-9. Requests a Let's Encrypt certificate and enables SSL, Force SSL, HSTS and HTTP/2 on that host
+8. Logs in via the NPM API and creates a Proxy Host `admin domain → http://localhost:81` together with its Let's Encrypt certificate, with Force SSL, HSTS and HTTP/2 enabled
+9. If only the certificate fails, retries once on the same host (not for rate limits or DNS errors, where a retry is pointless)
 10. Checks that `https://<domain>/api/` answers with a valid certificate
 11. Rewrites the Compose file: port 81 bound to `127.0.0.1`, initial credentials removed — then restarts NPM
 12. Prints the credentials once, plus an SSH tunnel command as emergency access
@@ -82,13 +82,13 @@ It does not matter where the file lives — the script works with absolute paths
 
 | Variable | Effect |
 |---|---|
-| `NPM_VERSION` | NPM image tag to install (default: the version pinned in the script). The API calls are tested against that default; test other versions first |
+| `NPM_VERSION` | NPM image tag to install (default: the version pinned in the script). The API calls are tested against that default; test other versions first. Versions older than 2.17.1 are refused: they lose Force SSL, HTTP/2 and HSTS when a host and its certificate are created in one step, and they lack security fixes |
 
 ```bash
-sudo NPM_VERSION=2.15.1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/nephilim75/scripts/main/nginx-proxy-manager/install/install-npm.sh)"
+sudo NPM_VERSION=latest bash -c "$(curl -fsSL https://raw.githubusercontent.com/nephilim75/scripts/main/nginx-proxy-manager/install/install-npm.sh)"
 ```
 
-The installed version stays pinned in `docker-compose.yml`. The [update script](../update/README.md) detects newer releases and moves the pin forward after a backup.
+The installed version stays pinned in `docker-compose.yml`, unless you choose a floating tag such as `latest`. The [update script](../update/README.md) detects newer releases and moves the pin forward after a backup.
 
 ---
 

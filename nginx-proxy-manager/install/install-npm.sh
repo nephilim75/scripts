@@ -5,7 +5,7 @@
 #
 # Installiert den Nginx Proxy Manager (NPM) via Docker Compose im
 # gewuenschten Docker-Netzwerk, legt automatisch einen Admin-Account an,
-# erstellt den ersten Proxy Host fuer die Admin-Domain mit SSL und bindet
+# erstellt den ersten Proxy Host fuer die Admin-Domain samt SSL-Zertifikat und bindet
 # Port 81 abschliessend lokal.
 #
 # Aufbauend auf:
@@ -24,8 +24,11 @@
 # Entfernen:                        uninstall-npm.sh
 #
 # Getestete NPM-Version: siehe NPM_VERSION (per Umgebungsvariable ueberschreibbar,
-# z. B. NPM_VERSION=2.15.1 bash install.sh). Die API-Aufrufe sind auf diese
-# Version abgestimmt; mit anderen Versionen bitte vorher testen.
+# z. B. NPM_VERSION=latest bash install-npm.sh). Die API-Aufrufe sind auf diese
+# Version abgestimmt; mit anderen Versionen bitte vorher testen. Aeltere
+# Versionen als NPM_VERSION_MIN lehnt das Script ab: Dort gehen Force SSL,
+# HTTP/2 und HSTS verloren, wenn Proxy Host und Zertifikat in einem Schritt
+# angelegt werden, und es fehlen Sicherheitsfixes.
 #
 # Herausgeber: pc-fee.com
 #
@@ -47,7 +50,8 @@ RESET='\033[0m'
 # -- Konstanten ----------------------------------------------------------------
 readonly NPM_GUIDE="https://pc-fee.com/2026/05/03/nginx-proxy-manager/"
 readonly DOCKER_COMPOSE_GUIDE="https://pc-fee.com/2026/05/03/docker-compose/"
-readonly NPM_VERSION="${NPM_VERSION:-2.15.1}"
+readonly NPM_VERSION="${NPM_VERSION:-2.17.1}"
+readonly NPM_VERSION_MIN="2.17.1"
 readonly NPM_IMAGE="jc21/nginx-proxy-manager:${NPM_VERSION}"
 readonly NPM_CONTAINER_NAME="nginx-proxy-manager"
 readonly NPM_API="http://127.0.0.1:81"
@@ -141,6 +145,17 @@ is_email() {
 
 is_ipv4() {
   [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]
+}
+
+# Prueft, ob ein Image-Tag aelter als NPM_VERSION_MIN ist (0 = zu alt).
+# Tags ohne Versionsnummer (latest) und reine Major-Tags (2) gelten als aktuell.
+npm_version_too_old() {
+  local v="$1"
+  [[ "$v" =~ ^v?([0-9]+\.[0-9]+)(\.[0-9]+)? ]] || return 1
+  # "2.16" zeigt auf das neueste 2.16.x, deshalb mit hoher Patch-Nummer vergleichen.
+  v="${BASH_REMATCH[1]}${BASH_REMATCH[2]:-.9999}"
+  [[ "$v" != "$NPM_VERSION_MIN" ]] \
+    && [[ "$(printf '%s\n%s\n' "$v" "$NPM_VERSION_MIN" | sort -V | head -n1)" == "$v" ]]
 }
 
 # Verhindert, dass rm -rf / backup auf Systempfade losgelassen wird.
@@ -342,6 +357,10 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 cd / 2>/dev/null || die "Konnte nicht nach / wechseln."
+
+if npm_version_too_old "$NPM_VERSION"; then
+  die "NPM ${NPM_VERSION} ist zu alt, noetig ist mindestens ${NPM_VERSION_MIN}.\n\n  Aeltere Versionen verlieren beim Anlegen Force SSL, HTTP/2 und HSTS und\n  haben bekannte Sicherheitsluecken. Bitte ohne NPM_VERSION starten."
+fi
 
 # -- Voraussetzungen pruefen ---------------------------------------------------
 echo ""
@@ -683,7 +702,9 @@ fi
 printf 'Authorization: Bearer %s\n' "$TOKEN" >"${WORK_DIR}/auth.hdr"
 success "API-Token erhalten."
 
-# -- Ersten Proxy Host anlegen (ohne SSL) --------------------------------------
+# -- Ersten Proxy Host samt SSL-Zertifikat anlegen -----------------------------
+# $1 = certificate_id: '"new"' fordert ein neues Zertifikat an, 0 = ohne
+# $2 = true/false fuer Force SSL, HTTP/2 und HSTS
 proxy_payload() {
   local cert_id="$1" ssl="$2"
   cat <<EOF
@@ -708,36 +729,42 @@ proxy_payload() {
 EOF
 }
 
-info "Erstelle Proxy Host (${DOMAIN} -> http://localhost:81)..."
-proxy_payload 0 false >"${WORK_DIR}/proxy.json"
-HTTP_CODE="$(api POST /api/nginx/proxy-hosts "${WORK_DIR}/proxy.out" "${WORK_DIR}/proxy.json")"
-if [[ "$HTTP_CODE" != "200" && "$HTTP_CODE" != "201" ]]; then
-  api_fail "Erstellen des Proxy Hosts" "$HTTP_CODE" "${WORK_DIR}/proxy.out"
-  die "Proxy Host konnte nicht angelegt werden."
-fi
-HOST_ID="$(extract_json_value "${WORK_DIR}/proxy.out" id)"
-[[ "$HOST_ID" =~ ^[0-9]+$ ]] || die "Konnte ID des neuen Proxy Hosts nicht ermitteln."
-success "Proxy Host erstellt (ID ${HOST_ID})."
-
-# -- SSL-Zertifikat erstellen --------------------------------------------------
-# Der POST ist synchron: NPM wartet auf certbot und liefert entweder das fertige
-# Zertifikat (201) oder einen Fehler. Die Let's-Encrypt-Email ist die Email des
-# Admin-Accounts.
-info "Fordere Let's Encrypt SSL-Zertifikat fuer ${DOMAIN} an (kann bis zu 2 Minuten dauern)..."
-cat >"${WORK_DIR}/cert.json" <<EOF
-{
-  "provider": "letsencrypt",
-  "domain_names": ["${DOMAIN}"],
-  "meta": {}
+# ID des Proxy Hosts. Die Datenbank ist frisch, es gibt also hoechstens einen.
+find_host_id() {
+  local code
+  code="$(api GET /api/nginx/proxy-hosts "${WORK_DIR}/hosts.out")"
+  [[ "$code" == "200" ]] || return 0
+  grep -oE '"id":[0-9]+' "${WORK_DIR}/hosts.out" | head -n1 | cut -d: -f2 || true
 }
-EOF
+
+# Der Aufruf ist synchron: NPM legt den Host an, wartet auf certbot und liefert
+# den fertigen Host oder einen Fehler. Die Let's-Encrypt-Email ist die Email des
+# Admin-Accounts.
+# Scheitert nur das Zertifikat, bleibt der Host in NPM trotzdem angelegt. Ein
+# zweites Anlegen wuerde mit "already in use" enden, deshalb aktualisiert der
+# zweite Versuch den vorhandenen Host.
+info "Erstelle Proxy Host (${DOMAIN} -> http://localhost:81) und fordere das"
+info "Let's Encrypt SSL-Zertifikat an (kann bis zu 2 Minuten dauern)..."
+proxy_payload '"new"' true >"${WORK_DIR}/proxy.json"
+HOST_ID=""
 CERT_ID=""
 CERT_ERR="other"
 for ((i=1; i<=2; i++)); do
-  HTTP_CODE="$(api POST /api/nginx/certificates "${WORK_DIR}/cert.out" "${WORK_DIR}/cert.json" 300)"
+  if [[ -z "$HOST_ID" ]]; then
+    HTTP_CODE="$(api POST /api/nginx/proxy-hosts "${WORK_DIR}/cert.out" "${WORK_DIR}/proxy.json" 300)"
+  else
+    HTTP_CODE="$(api PUT "/api/nginx/proxy-hosts/${HOST_ID}" "${WORK_DIR}/cert.out" "${WORK_DIR}/proxy.json" 300)"
+  fi
   if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "201" ]]; then
-    CERT_ID="$(extract_json_value "${WORK_DIR}/cert.out" id)"
+    CERT_ID="$(extract_json_value "${WORK_DIR}/cert.out" certificate_id)"
     break
+  fi
+  if [[ -z "$HOST_ID" ]]; then
+    HOST_ID="$(find_host_id)"
+    if [[ ! "$HOST_ID" =~ ^[0-9]+$ ]]; then
+      api_fail "Erstellen des Proxy Hosts" "$HTTP_CODE" "${WORK_DIR}/cert.out"
+      die "Proxy Host konnte nicht angelegt werden."
+    fi
   fi
   CERT_ERR="$(cert_error_kind "${WORK_DIR}/cert.out")"
   # Rate-Limit und DNS-Fehler aendern sich nicht in 15 Sekunden - kein zweiter Versuch.
@@ -748,7 +775,16 @@ for ((i=1; i<=2; i++)); do
     break
   fi
 done
-if [[ ! "$CERT_ID" =~ ^[0-9]+$ ]]; then
+if [[ ! "$CERT_ID" =~ ^[1-9][0-9]*$ ]]; then
+  # Host ohne SSL fertigstellen: Nach dem Fehler steht er zwar in der Datenbank,
+  # hat aber noch keine Nginx-Konfiguration.
+  if [[ -n "$HOST_ID" ]]; then
+    proxy_payload 0 false >"${WORK_DIR}/plain.json"
+    PLAIN_CODE="$(api PUT "/api/nginx/proxy-hosts/${HOST_ID}" "${WORK_DIR}/plain.out" "${WORK_DIR}/plain.json")"
+    [[ "$PLAIN_CODE" == "200" ]] \
+      || warn "Proxy Host konnte nicht ohne SSL fertiggestellt werden (HTTP ${PLAIN_CODE})."
+  fi
+
   # Port 81 offen lassen, Initial-Zugangsdaten aus der Compose-Datei entfernen.
   write_compose "81:81" 0
   "${COMPOSE[@]}" -f "${INSTALL_DIR}/docker-compose.yml" up -d >/dev/null 2>&1 || true
@@ -816,17 +852,18 @@ if [[ ! "$CERT_ID" =~ ^[0-9]+$ ]]; then
   fi
   die "SSL-Zertifikat konnte nicht erstellt werden."
 fi
-success "SSL-Zertifikat erstellt (ID ${CERT_ID})."
+success "Proxy Host mit SSL-Zertifikat erstellt (Zertifikat ID ${CERT_ID})."
 
-# -- Proxy Host mit SSL aktualisieren ------------------------------------------
-info "Aktualisiere Proxy Host mit SSL, HSTS, HTTP/2 und Force SSL..."
-proxy_payload "$CERT_ID" true >"${WORK_DIR}/update.json"
-HTTP_CODE="$(api PUT "/api/nginx/proxy-hosts/${HOST_ID}" "${WORK_DIR}/update.out" "${WORK_DIR}/update.json")"
-if [[ "$HTTP_CODE" != "200" && "$HTTP_CODE" != "201" ]]; then
-  api_fail "Aktualisieren des Proxy Hosts" "$HTTP_CODE" "${WORK_DIR}/update.out"
-  die "Proxy Host konnte nicht mit SSL aktualisiert werden."
+SSL_MISSING=()
+for opt in ssl_forced http2_support hsts_enabled hsts_subdomains; do
+  grep -qE "\"${opt}\":(true|1)" "${WORK_DIR}/cert.out" || SSL_MISSING+=("$opt")
+done
+if [[ ${#SSL_MISSING[@]} -eq 0 ]]; then
+  success "Force SSL, HTTP/2 und HSTS sind aktiv."
+else
+  warn "Nicht aktiv: ${SSL_MISSING[*]}. Bitte im Adminpanel unter Proxy Hosts ->"
+  warn "${DOMAIN} -> SSL einschalten."
 fi
-success "Proxy Host mit SSL, HSTS, HTTP/2 und Force SSL aktualisiert."
 
 # -- HTTPS-Erreichbarkeit pruefen ----------------------------------------------
 # Zuerst lokal (umgeht fehlendes Hairpin-NAT), dann ueber die oeffentliche IP.
